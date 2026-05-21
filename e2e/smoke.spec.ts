@@ -60,22 +60,75 @@ test.describe('graphnote GUI smoke test', () => {
     expect(box!.height).toBeLessThanOrEqual(10);
   });
 
-  test('Cytoscape canvas が正しく描画されている', async ({ page }) => {
+  test('サイドバーのノート欄が入力後も消えない（プレビュー/エディタ切り替え）', async ({ page }) => {
     await page.goto('/');
 
     const canvas = page.locator('#cy');
     await expect(canvas).toBeVisible({ timeout: 10000 });
 
-    // Cytoscape が内部に canvas 要素を持っている
-    const innerCanvas = canvas.locator('canvas').first();
-    await expect(innerCanvas).toBeAttached({ timeout: 5000 });
+    // 「+ New node」ボタンをクリックしてノード作成モードにする
+    const addNodeBtn = page.locator('#add-node-btn');
+    await expect(addNodeBtn).toBeVisible();
+    await addNodeBtn.click();
+    await page.waitForTimeout(200);
 
-    // Canvas のサイズが 0 ではない
+    // キャンバス中央をクリックしてノード作成ダイアログを開く
     const box = await canvas.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(100);
-    expect(box!.height).toBeGreaterThan(100);
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
 
-    await page.screenshot({ path: 'e2e/screenshots/canvas-rendered.png' });
+    // ダイアログが開くのを待つ
+    const dialog = page.locator('#create-node-dialog');
+    await expect(dialog).toBeVisible();
+
+    // ノード名を入力して作成
+    await page.fill('#cnd-name', 'TestNode');
+    await page.click('#cnd-confirm');
+    await expect(dialog).toBeHidden();
+
+    // ノードが描画されるのを待つ
+    await page.waitForTimeout(500);
+
+    // 作成したノードをクリックしてサイドバーを表示
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.waitForTimeout(300);
+
+    // サイドバーのコンテンツが表示される
+    const sidebarContent = page.locator('#sidebar-content');
+    await expect(sidebarContent).toBeVisible();
+
+    // ノートテキストエリアが表示されている
+    const noteTextarea = page.locator('#note-textarea');
+    await expect(noteTextarea).toBeVisible();
+
+    // マークダウンテキストを入力
+    const testMarkdown = '# Hello\nThis is a **test** note.';
+    await noteTextarea.fill(testMarkdown);
+
+    // blur してプレビュー表示に切り替え
+    await noteTextarea.evaluate((el) => el.blur());
+    await page.waitForTimeout(200);
+
+    // プレビューが表示されていることを確認（テキストエリアは非表示）
+    const notePreview = page.locator('#note-preview');
+    await expect(notePreview).toBeVisible();
+    await expect(noteTextarea).toBeHidden();
+
+    // プレビュー内にレンダリングされたマークダウンコンテンツが含まれる
+    await expect(notePreview.locator('h1')).toHaveText('Hello');
+    await expect(notePreview.locator('strong')).toHaveText('test');
+
+    // プレビューをクリックしてエディタに戻る
+    await notePreview.click();
+    await page.waitForTimeout(200);
+
+    // テキストエリアが再表示され、プレビューは非表示
+    await expect(noteTextarea).toBeVisible();
+    await expect(notePreview).toBeHidden();
+
+    // 入力内容が保持されている
+    await expect(noteTextarea).toHaveValue(testMarkdown);
+
+    await page.screenshot({ path: 'e2e/screenshots/sidebar-note-toggle.png' });
   });
 });
