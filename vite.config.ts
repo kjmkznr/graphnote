@@ -4,6 +4,9 @@ import wasm from 'vite-plugin-wasm';
 export default defineConfig({
   plugins: [wasm()],
   base: '/graphnote/',
+  test: {
+    exclude: ['e2e/**', 'node_modules/**'],
+  },
   build: {
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
