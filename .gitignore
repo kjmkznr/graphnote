@@ -2,3 +2,5 @@ node_modules/
 dist/
 .idea/
 .direnv
+test-results/
+e2e/screenshots/

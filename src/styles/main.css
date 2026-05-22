@@ -999,7 +999,6 @@ textarea {
   line-height: 1.6;
   color: var(--text-mid);
   cursor: pointer;
-  display: none;
 }
 #note-preview:hover {
   color: var(--text);
